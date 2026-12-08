@@ -1,0 +1,12 @@
+12:35:07 queue: 46 runs still held for a flagged statement (nothing changed on main since their hold), not dispatched
+12:35:14 row b99430-e7cc7fbd0e4e.3: batch verdict not on this runner yet, kept for a retry
+12:35:16 row b108425-bf2ef179cd6d.3: batch verdict not on this runner yet, kept for a retry
+12:35:29 #162466 row b162466-15af9c942a01-r1796721089.3: batch verdict of 2026-12-08T09:11:29Z (run 48007771998) cannot be reloaded on this runner, left to the census for a new check
+12:35:30 row b163297-839e39a5b2c0.3: batch verdict not on this runner yet, kept for a retry
+12:36:21 queue: 3 runs still held for a flagged statement (nothing changed on main since their hold), not dispatched
+12:36:39 #207770 run 48057825049.1: 54s  Tphases=pr=0 prquery=0 refs=54 end=54exit 0 
+12:36:39 #207770 run 48057825049.1: held: statement mo-172405 is flagged, no verdict yet
+12:36:50 #208189 run 48057572112.1: 58s  Tphases=pr=0 prquery=1 refs=58 end=58exit 0 
+12:36:50 #208189 run 48057572112.1: held: statement mo-412640 is flagged, no verdict yet
+12:36:55 #208193 run 48059225758.1: 54s  Tphases=pr=0 prquery=0 refs=54 end=54exit 0 
+12:36:55 #208193 run 48059225758.1: held: statement mo-236806 is flagged, no verdict yet
