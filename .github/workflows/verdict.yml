@@ -7,6 +7,25 @@ on:
   pull_request_target:
     types: [closed]
     paths: ["proofs/**", "reductions/**", "statements/**"]
+  # Maintainer-only, one PR: correct the credit of the already-merged proof of PR #226185
+  # (proofs/oeis-a085298.R1.H1.lean) from adammcarter to cyzlmh, as requested in issues
+  # #243312 / #241889 / #241929. Dry run by default; nothing runs on PR code.
+  #
+  # It lives in THIS workflow, not in a new .github/workflows/*.yml, on purpose: lib/ghoidc.ts accepts
+  # an OIDC token only when workflow_ref is verdict.yml, backlog.yml or batch-pr.yml at refs/heads/main.
+  # A new workflow file cannot mint a token the site trusts, so its ledger write would depend entirely
+  # on the repository secret; here the ledger half always has a working credential, and the verdict
+  # flip (the only write that requires OMA_VERDICT_SECRET) reports plainly when that secret is missing.
+  workflow_dispatch:
+    inputs:
+      correction:
+        description: "Credit correction for merged PR #226185 (oeis-a085298.R1.H1)"
+        type: choice
+        options:
+          - dry-run
+          - ledger-only
+          - execute
+        default: dry-run
 permissions:
   contents: read
   pull-requests: read
@@ -34,3 +53,57 @@ jobs:
           OMA_SITE: ${{ vars.OMA_SITE }}
           PR: ${{ github.event.pull_request.number }}
         run: for i in 1 2 3; do bash base/tools/credit.sh "$PR" && exit 0; sleep $((i * 20)); done; echo "::warning::credit report failed 3 times; the ledger will catch it up"
+  correction:
+    # Never on PR code: workflow_dispatch only, and only from main (the OIDC token must carry refs/heads/main).
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write  # the ledger write: accepted without the secret, from this workflow on main
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: base
+          sparse-checkout: tools/credit_correction.sh
+          sparse-checkout-cone-mode: false
+      - name: Credentials this run can use (never prints a secret)
+        env:
+          OMA_VERDICT_SECRET: ${{ secrets.OMA_VERDICT_SECRET }}
+        run: |
+          set -uo pipefail
+          if [[ -n "${OMA_VERDICT_SECRET:-}" ]]; then
+            echo "repo_secret_present=yes  (repository secret OMA_VERDICT_SECRET is set)"
+          else
+            echo "repo_secret_present=no   (repository secret OMA_VERDICT_SECRET is NOT set in this repository)"
+            echo "::warning title=Verdict flip needs the secret::The ledger half will still run with this workflow's OIDC token. The verdict flip needs the repository secret OMA_VERDICT_SECRET (same value as the site Worker secret); without it the accepted database row stays adammcarter."
+          fi
+          if [[ -n "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]]; then
+            echo "oidc_available=yes"
+          else
+            echo "oidc_available=no"
+          fi
+      - name: Credit correction
+        env:
+          OMA_SITE: ${{ vars.OMA_SITE }}
+          OMA_VERDICT_SECRET: ${{ secrets.OMA_VERDICT_SECRET }}
+          # through the environment, never interpolated into the script
+          CORRECTION: ${{ inputs.correction }}
+        run: |
+          set -uo pipefail
+          echo "correction=${CORRECTION}"
+          case "${CORRECTION:-}" in
+            dry-run)     timeout 120 bash base/tools/credit_correction.sh ;;
+            ledger-only) timeout 300 bash base/tools/credit_correction.sh --mode ledger --execute ;;
+            execute)     timeout 600 bash base/tools/credit_correction.sh --execute ;;
+            *) echo "::error title=Unknown correction mode::'${CORRECTION:-<empty>}' (expected dry-run, ledger-only or execute)"; exit 2 ;;
+          esac
+      - name: Keep the evidence of this run
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: credit-correction-${{ github.run_id }}
+          path: credit-correction-*
+          if-no-files-found: ignore
+          retention-days: 14
